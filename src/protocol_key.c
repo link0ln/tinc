@@ -172,8 +172,10 @@ static bool req_key_ext_h(connection_t *c, const char *request, node_t *from, no
 			if(!sptps_receive_data(&from->sptps, buf, len)) {
 				/* Uh-oh. It might be that the tunnel is stuck in some corrupted state,
 				   so let's restart SPTPS in case that helps. But don't do that too often
-				   to prevent storms. */
-				if(from->last_req_key < now.tv_sec - 10) {
+				   to prevent storms. See matching reasoning in net_packet.c
+				   receive_udppacket: the cooldown is 30s to give in-progress
+				   handshakes time to finish on the TCP relay path. */
+				if(from->last_req_key < now.tv_sec - 30) {
 					logger(DEBUG_PROTOCOL, LOG_ERR, "Failed to decode TCP packet from %s (%s), restarting SPTPS", from->name, from->hostname);
 					send_req_key(from);
 				}
@@ -556,8 +558,9 @@ bool ans_key_h(connection_t *c, const char *request) {
 			   so let's restart SPTPS in case that helps. But don't do that too often
 			   to prevent storms.
 			   Note that simply relying on handshake timeout is not enough, because
-			   that doesn't apply to key regeneration. */
-			if(from->last_req_key < now.tv_sec - 10) {
+			   that doesn't apply to key regeneration. Cooldown raised to 30s to
+			   match the other recovery paths and let in-progress handshakes finish. */
+			if(from->last_req_key < now.tv_sec - 30) {
 				logger(DEBUG_PROTOCOL, LOG_ERR, "Failed to decode handshake TCP packet from %s (%s), restarting SPTPS", from->name, from->hostname);
 				send_req_key(from);
 			}

@@ -442,9 +442,12 @@ static bool receive_udppacket(node_t *n, vpn_packet_t *inpkt) {
 			/* Uh-oh. It might be that the tunnel is stuck in some corrupted state,
 			   so let's restart SPTPS in case that helps. But don't do that too often
 			   to prevent storms, and because that would make life a little too easy
-			   for external attackers trying to DoS us. */
-			if(n->last_req_key < now.tv_sec - 10) {
-				logger(DEBUG_PROTOCOL, LOG_ERR, "Failed to decode raw TCP packet from %s (%s), restarting SPTPS", n->name, n->hostname);
+			   for external attackers trying to DoS us. The cooldown is generous
+			   (30s) because after a reset, stale UDP packets from the previous
+			   session keep arriving for a while; we want the TCP-relayed handshake
+			   to finish in peace before considering another reset. */
+			if(n->last_req_key < now.tv_sec - 30) {
+				logger(DEBUG_PROTOCOL, LOG_ERR, "Failed to decode raw UDP packet from %s (%s), restarting SPTPS", n->name, n->hostname);
 				send_req_key(n);
 			}
 
@@ -667,8 +670,9 @@ bool receive_tcppacket_sptps(connection_t *c, const char *data, size_t len) {
 	if(!sptps_receive_data(&from->sptps, data, len)) {
 		/* Uh-oh. It might be that the tunnel is stuck in some corrupted state,
 		   so let's restart SPTPS in case that helps. But don't do that too often
-		   to prevent storms. */
-		if(from->last_req_key < now.tv_sec - 10) {
+		   to prevent storms. Cooldown raised to 30s for the same reason as in
+		   receive_udppacket: give the in-progress handshake time to finish. */
+		if(from->last_req_key < now.tv_sec - 30) {
 			logger(DEBUG_PROTOCOL, LOG_ERR, "Failed to decode raw TCP packet from %s (%s), restarting SPTPS", from->name, from->hostname);
 			send_req_key(from);
 		}
@@ -1164,8 +1168,12 @@ static void try_sptps(node_t *n) {
 
 	if(!n->status.waitingforkey) {
 		send_req_key(n);
-	} else if(n->last_req_key + 10 < now.tv_sec) {
-		logger(DEBUG_ALWAYS, LOG_DEBUG, "No key from %s after 10 seconds, restarting SPTPS", n->name);
+	} else if(n->last_req_key + 30 < now.tv_sec) {
+		/* 30s instead of 10s: under high RTT or congested TCP relay paths,
+		   the SPTPS handshake genuinely needs more than 10s. Resetting again
+		   too early tears down an in-progress handshake and feeds the
+		   stale-packet livelock described in sptps.c. */
+		logger(DEBUG_ALWAYS, LOG_DEBUG, "No key from %s after 30 seconds, restarting SPTPS", n->name);
 		sptps_stop(&n->sptps);
 		n->status.waitingforkey = false;
 		send_req_key(n);
