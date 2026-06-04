@@ -84,6 +84,15 @@ bool udp_discovery = true;
 int udp_discovery_keepalive_interval = 10;
 int udp_discovery_interval = 2;
 int udp_discovery_timeout = 30;
+/* Number of UDP probe packets to send back-to-back while a node is reachable
+   but UDP is not yet confirmed. A single probe every interval easily misses
+   the short inbound filtering window of restricted-cone / CGNAT firewalls at
+   high RTT. Sending a small burst (and doing so on both ends, triggered by the
+   relayed UDP_INFO so the bursts roughly coincide) dramatically raises the
+   odds the packets cross each other's NAT in the open window — this is the same
+   trick a manual UDP hole-puncher uses. Once UDP is confirmed we fall back to a
+   single keepalive probe, so the burst only costs traffic during hole punching. */
+int udp_discovery_burst = 5;
 
 #define MAX_SEQNO 1073741824
 
@@ -1244,7 +1253,19 @@ static void try_udp(node_t *n) {
 		gettimeofday(&now, NULL);
 		n->udp_ping_sent = now; // a probe in flight
 		n->status.ping_sent = true;
-		send_udp_probe_packet(n, MIN_PROBE_SIZE);
+
+		/* While UDP is not yet confirmed, send a short burst of probes instead
+		   of a single one. choose_udp_address() rotates the destination across
+		   the reflexive address and known edges on every call, so a burst also
+		   covers several candidate paths at once. This is the core of the
+		   hole-punching improvement: a burst is far more likely to traverse the
+		   brief inbound window a restricted-cone / CGNAT firewall opens. Once
+		   confirmed we send exactly one keepalive probe. */
+		int burst = n->status.udp_confirmed ? 1 : udp_discovery_burst;
+
+		for(int i = 0; i < burst; i++) {
+			send_udp_probe_packet(n, MIN_PROBE_SIZE);
+		}
 
 		if(localdiscovery && !n->status.udp_confirmed && n->prevedge) {
 			n->status.send_locally = true;

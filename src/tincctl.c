@@ -1728,6 +1728,7 @@ const var_t variables[] = {
 	{"UDPDiscoveryKeepaliveInterval", VAR_SERVER | VAR_SAFE},
 	{"UDPDiscoveryInterval", VAR_SERVER | VAR_SAFE},
 	{"UDPDiscoveryTimeout", VAR_SERVER | VAR_SAFE},
+	{"UDPDiscoveryBurst", VAR_SERVER | VAR_SAFE},
 	{"MTUInfoInterval", VAR_SERVER | VAR_SAFE},
 	{"UDPInfoInterval", VAR_SERVER | VAR_SAFE},
 	{"UDPRcvBuf", VAR_SERVER},

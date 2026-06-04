@@ -141,6 +141,7 @@ extern bool udp_discovery;
 extern int udp_discovery_keepalive_interval;
 extern int udp_discovery_interval;
 extern int udp_discovery_timeout;
+extern int udp_discovery_burst;
 
 extern int mtu_info_interval;
 extern int udp_info_interval;

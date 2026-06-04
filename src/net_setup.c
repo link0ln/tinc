@@ -396,6 +396,11 @@ bool setup_myself_reloadable(void) {
 	get_config_int(lookup_config(&config_tree, "UDPDiscoveryKeepaliveInterval"), &udp_discovery_keepalive_interval);
 	get_config_int(lookup_config(&config_tree, "UDPDiscoveryInterval"), &udp_discovery_interval);
 	get_config_int(lookup_config(&config_tree, "UDPDiscoveryTimeout"), &udp_discovery_timeout);
+	get_config_int(lookup_config(&config_tree, "UDPDiscoveryBurst"), &udp_discovery_burst);
+
+	if(udp_discovery_burst < 1) {
+		udp_discovery_burst = 1;
+	}
 
 	get_config_int(lookup_config(&config_tree, "MTUInfoInterval"), &mtu_info_interval);
 	get_config_int(lookup_config(&config_tree, "UDPInfoInterval"), &udp_info_interval);
