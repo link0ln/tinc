@@ -402,6 +402,8 @@ bool setup_myself_reloadable(void) {
 		udp_discovery_burst = 1;
 	}
 
+	get_config_bool(lookup_config(&config_tree, "UDPRebindOnWake"), &udp_rebind_on_wake);
+
 	get_config_int(lookup_config(&config_tree, "MTUInfoInterval"), &mtu_info_interval);
 	get_config_int(lookup_config(&config_tree, "UDPInfoInterval"), &udp_info_interval);
 

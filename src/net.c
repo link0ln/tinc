@@ -41,6 +41,7 @@ int contradicting_add_edge = 0;
 int contradicting_del_edge = 0;
 static int sleeptime = 10;
 time_t last_config_check = 0;
+bool udp_rebind_on_wake = false;
 static timeout_t pingtimer;
 static timeout_t periodictimer;
 static struct timeval last_periodic_run_time;
@@ -210,6 +211,14 @@ static void timeout_handler(void *data) {
 		        verification and or about missing sptps context
 		*/
 		close_all_connections = true;
+
+		/* On NAT'd nodes the external UDP mapping for our fixed source port is
+		   very likely stale or filtered after a long sleep. Rebind UDP sockets
+		   to fresh ephemeral ports so the post-wake reconnection hole-punches
+		   from clean mappings instead of getting stuck on the old ones. */
+		if(udp_rebind_on_wake) {
+			rebind_udp_sockets();
+		}
 	}
 
 	last_periodic_run_time = now;

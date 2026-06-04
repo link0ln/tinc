@@ -398,6 +398,54 @@ int setup_vpn_in_socket(const sockaddr_t *sa) {
 	return nfd;
 } /* int setup_vpn_in_socket */
 
+/* Rebind every UDP listening socket to a fresh OS-assigned source port.
+
+   Rationale: behind a (CG)NAT, the external UDP mapping for our fixed source
+   port can get stuck in a "bad" state — e.g. after the laptop resumes from
+   sleep or roams networks, the carrier NAT may keep filtering inbound packets
+   on the old mapping, so hole punching to that endpoint never succeeds again.
+   A manual hole-puncher works around this by opening a brand new socket (new
+   source port => fresh, often unfiltered mapping). This does the same inside
+   tinc: close each UDP socket and reopen it on port 0, letting the OS pick a
+   new ephemeral port. reflexive discovery (UDP_INFO) then re-advertises the
+   new external address to peers automatically.
+
+   Only meaningful for nodes that don't need a stable inbound port (i.e. nodes
+   behind NAT that reach others via ConnectTo); a node with a public IP that
+   peers dial by a fixed port must NOT call this. It is therefore gated by the
+   UDPRebindOnWake option and only triggered on the wake-from-sleep path. */
+void rebind_udp_sockets(void) {
+	for(int i = 0; i < listen_sockets; i++) {
+		listen_socket_t *sock = &listen_socket[i];
+
+		/* Drop the old socket out of the event loop and close it. */
+		io_del(&sock->udp);
+
+		if(sock->udp.fd >= 0) {
+			closesocket(sock->udp.fd);
+		}
+
+		/* Reuse the bound address family/host but request a fresh port (0). */
+		sockaddr_t sa = sock->sa;
+
+		if(sa.sa.sa_family == AF_INET) {
+			sa.in.sin_port = 0;
+		} else if(sa.sa.sa_family == AF_INET6) {
+			sa.in6.sin6_port = 0;
+		}
+
+		int udp_fd = setup_vpn_in_socket(&sa);
+
+		if(udp_fd < 0) {
+			logger(DEBUG_ALWAYS, LOG_ERR, "Could not rebind UDP socket %d to a fresh port", i);
+			continue;
+		}
+
+		io_add(&sock->udp, handle_incoming_vpn_data, sock, udp_fd, IO_READ);
+		logger(DEBUG_ALWAYS, LOG_INFO, "Rebound UDP socket %d to a fresh source port", i);
+	}
+}
+
 static void retry_outgoing_handler(void *data) {
 	setup_outgoing_connection(data, true);
 }
