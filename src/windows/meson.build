@@ -18,6 +18,8 @@ src_lib_common += files('random.c')
 
 src_tincd += files(
   'device.c',
+  'wintun_device.c',
+  'device_dispatch.c',
   'event.c',
 )
 
