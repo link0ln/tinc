@@ -1691,6 +1691,8 @@ const var_t variables[] = {
 	{"Device", VAR_SERVER},
 	{"DeviceStandby", VAR_SERVER},
 	{"DeviceType", VAR_SERVER},
+	{"WintunAddress", VAR_SERVER},
+	{"WintunInterface", VAR_SERVER},
 	{"DirectOnly", VAR_SERVER | VAR_SAFE},
 	{"Ed25519PrivateKeyFile", VAR_SERVER},
 	{"ExperimentalProtocol", VAR_SERVER},

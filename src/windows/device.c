@@ -345,7 +345,7 @@ static bool write_packet(vpn_packet_t *packet) {
 	return true;
 }
 
-const devops_t os_devops = {
+const devops_t tap_devops = {
 	.setup = setup_device,
 	.close = close_device,
 	.read = read_packet,
