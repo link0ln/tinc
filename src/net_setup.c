@@ -164,7 +164,7 @@ static void load_one_node(const char *name) {
 		return;
 	}
 
-	node_t *n = lookup_node(name);
+	node_t *n = lookup_node((char *) name);
 
 	splay_tree_t config;
 	init_configuration(&config);
@@ -172,7 +172,7 @@ static void load_one_node(const char *name) {
 	read_host_config(&config, name, true);
 
 	if(!n) {
-		n = new_node(name);
+		n = new_node((char *) name);
 		node_add(n);
 	}
 
