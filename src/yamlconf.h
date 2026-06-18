@@ -24,6 +24,7 @@
 #define TINC_YAMLCONF_H
 
 #include <stdbool.h>
+#include <stdio.h>
 
 typedef struct yamlconf yamlconf_t;
 
@@ -35,6 +36,11 @@ extern yamlconf_t *yamlconf_global;
 
 /* True if `path` looks like a YAML config file (ends in .yaml/.yml). */
 bool yamlconf_is_yaml_path(const char *path);
+
+/* Return a readable, rewound FILE* holding `content`. Portable replacement for
+   tmpfile() (which on Windows creates files in C:\, unwritable for non-admins):
+   uses %TEMP% on Windows, tmpfile() on POSIX. Caller fclose()s it. */
+FILE *yamlconf_content_fp(const char *content);
 
 /* Parse a YAML config file. Returns NULL on error. */
 yamlconf_t *yamlconf_load(const char *path);

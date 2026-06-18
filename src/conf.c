@@ -323,12 +323,7 @@ FILE *config_fopen(const char *fname, const char *mode) {
 		}
 
 		if(content) {
-			FILE *f = tmpfile();
-
-			if(f) {
-				fwrite(content, 1, strlen(content), f);
-				rewind(f);
-			}
+			FILE *f = yamlconf_content_fp(content);
 
 			if(owned) {
 				free(content);

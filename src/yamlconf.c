@@ -261,6 +261,35 @@ static yval_t *parse_text(char *text) {
 	return root;
 }
 
+/* ---- public: temp FILE* (portable tmpfile) ------------------------------- */
+
+FILE *yamlconf_content_fp(const char *content) {
+	FILE *f;
+#ifdef _WIN32
+	char dir[MAX_PATH], path[MAX_PATH];
+
+	if(!GetTempPathA(sizeof(dir), dir) || !GetTempFileNameA(dir, "tyc", 0, path)) {
+		return NULL;
+	}
+
+	f = fopen(path, "w+bTD");       /* T=temporary, D=delete-on-close (MSVCRT) */
+
+	if(!f) {
+		f = fopen(path, "w+b");
+	}
+
+#else
+	f = tmpfile();
+#endif
+
+	if(f) {
+		fwrite(content, 1, strlen(content), f);
+		rewind(f);
+	}
+
+	return f;
+}
+
 /* ---- public: load -------------------------------------------------------- */
 
 bool yamlconf_is_yaml_path(const char *path) {
