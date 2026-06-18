@@ -33,6 +33,7 @@
 #include "netutl.h"             /* for str2address */
 #include "protocol.h"
 #include "xalloc.h"
+#include "yamlconf.h"
 
 int pinginterval = 0;           /* seconds between pings */
 int pingtimeout = 0;            /* seconds to wait for response */
@@ -288,6 +289,64 @@ config_t *parse_config_line(char *line, const char *fname, int lineno) {
 }
 
 /*
+  Open a config/host/key file for reading. In YAML mode (a *.yaml passed via
+  -c), the classic confbase tree does not exist: serve tinc.conf, hosts/<name>
+  and the private keys straight from the YAML via a temporary FILE*. Anything
+  else (and all writes) falls through to a normal fopen. This single shim is
+  why the rest of tinc's file-based config code works unchanged on YAML.
+*/
+FILE *config_fopen(const char *fname, const char *mode) {
+	if(yamlconf_global && netname && mode[0] == 'r') {
+		const char *base = fname;
+
+		for(const char *p = fname; *p; p++)
+			if(*p == '/' || *p == '\\') {
+				base = p + 1;
+			}
+
+		char *content = NULL;
+		bool owned = false;
+		bool recognized = true;
+
+		if(!strcmp(base, "tinc.conf")) {
+			content = yamlconf_options_text(yamlconf_global, netname);
+			owned = true;
+		} else if(!strcmp(base, "ed25519_key.priv")) {
+			content = (char *) yamlconf_key_pem(yamlconf_global, netname, "ed25519_priv");
+		} else if(!strcmp(base, "rsa_key.priv")) {
+			content = (char *) yamlconf_key_pem(yamlconf_global, netname, "rsa_priv");
+		} else if(strstr(fname, "hosts")) {
+			content = yamlconf_host_text(yamlconf_global, netname, base);
+			owned = true;
+		} else {
+			recognized = false;
+		}
+
+		if(content) {
+			FILE *f = tmpfile();
+
+			if(f) {
+				fwrite(content, 1, strlen(content), f);
+				rewind(f);
+			}
+
+			if(owned) {
+				free(content);
+			}
+
+			return f;
+		}
+
+		if(recognized) {
+			errno = ENOENT;
+			return NULL;
+		}
+	}
+
+	return fopen(fname, mode);
+}
+
+/*
   Parse a configuration file and put the results in the configuration tree
   starting at *base.
 */
@@ -300,7 +359,7 @@ bool read_config_file(splay_tree_t *config_tree, const char *fname, bool verbose
 	config_t *cfg;
 	bool result = false;
 
-	fp = fopen(fname, "r");
+	fp = config_fopen(fname, "r");
 
 	if(!fp) {
 		logger(verbose ? DEBUG_ALWAYS : DEBUG_CONNECTIONS, LOG_ERR, "Cannot open config file %s: %s", fname, strerror(errno));
@@ -441,6 +500,11 @@ bool read_host_config(splay_tree_t *config_tree, const char *name, bool verbose)
 }
 
 bool append_config_file(const char *name, const char *key, const char *value) {
+	if(yamlconf_path && netname) {
+		/* YAML mode: persist the learned line into the host's section. */
+		return yamlconf_append_host_line(yamlconf_path, netname, name, key, value);
+	}
+
 	char fname[PATH_MAX];
 	snprintf(fname, sizeof(fname), "%s" SLASH "hosts" SLASH "%s", confbase, name);
 

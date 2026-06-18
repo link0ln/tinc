@@ -20,9 +20,11 @@
 
 #include "system.h"
 
+#include "dropin.h"
 #include "logger.h"
 #include "names.h"
 #include "xalloc.h"
+#include "yamlconf.h"
 
 char *netname = NULL;
 char *myname = NULL;
@@ -46,7 +48,45 @@ void make_names(bool daemon) {
 #endif
 	confbase_given = confbase;
 
-	if(netname && confbase) {
+	/* YAML mode: a *.yaml passed via -c holds all networks. Read the whole
+	   config from it (keyed by netname); keep only runtime files (pid, socket,
+	   log, cache) in a per-network directory next to the YAML. */
+	if(confbase && yamlconf_is_yaml_path(confbase)) {
+		yamlconf_path = xstrdup(confbase);
+		yamlconf_global = yamlconf_load(yamlconf_path);
+
+		if(!yamlconf_global) {
+			logger(DEBUG_ALWAYS, LOG_ERR, "Could not read YAML config `%s'", yamlconf_path);
+		}
+
+		char *dir = xstrdup(yamlconf_path);
+		char *sep = NULL;
+
+		for(char *p = dir; *p; p++)
+			if(*p == '/' || *p == '\\') {
+				sep = p;
+			}
+
+		if(sep) {
+			*sep = '\0';
+		} else {
+			free(dir);
+			dir = xstrdup(".");
+		}
+
+		free(confbase);
+
+		if(netname) {
+			xasprintf(&confbase, "%s" SLASH "%s", dir, netname);
+		} else {
+			xasprintf(&confbase, "%s" SLASH "tinc-run", dir);
+		}
+
+		free(dir);
+		mkdir(confbase, 0700);
+	}
+
+	if(netname && confbase && !yamlconf_path) {
 		logger(DEBUG_ALWAYS, LOG_INFO, "Both netname and configuration directory given, using the latter...");
 	}
 

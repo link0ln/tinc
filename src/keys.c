@@ -115,7 +115,7 @@ ecdsa_t *read_ecdsa_private_key(splay_tree_t *config_tree, char **keyfile) {
 		xasprintf(&fname, "%s" SLASH "ed25519_key.priv", confbase);
 	}
 
-	fp = fopen(fname, "r");
+	fp = config_fopen(fname, "r");
 
 	if(!fp) {
 		logger(DEBUG_ALWAYS, LOG_ERR, "Error reading Ed25519 private key file `%s': %s", fname, strerror(errno));
@@ -189,7 +189,7 @@ ecdsa_t *read_ecdsa_public_key(splay_tree_t **config_tree, const char *name) {
 		xasprintf(&fname, "%s" SLASH "hosts" SLASH "%s", confbase, name);
 	}
 
-	fp = fopen(fname, "r");
+	fp = config_fopen(fname, "r");
 
 	if(!fp) {
 		logger(DEBUG_ALWAYS, LOG_ERR, "Error reading Ed25519 public key file `%s': %s",
@@ -245,7 +245,7 @@ rsa_t *read_rsa_private_key(splay_tree_t *config_tree, char **keyfile) {
 		xasprintf(&fname, "%s" SLASH "rsa_key.priv", confbase);
 	}
 
-	fp = fopen(fname, "r");
+	fp = config_fopen(fname, "r");
 
 	if(!fp) {
 		logger(DEBUG_ALWAYS, LOG_ERR, "Error reading RSA private key file `%s': %s",
@@ -312,7 +312,7 @@ rsa_t *read_rsa_public_key(splay_tree_t *config_tree, const char *name) {
 		xasprintf(&fname, "%s" SLASH "hosts" SLASH "%s", confbase, name);
 	}
 
-	fp = fopen(fname, "r");
+	fp = config_fopen(fname, "r");
 
 	if(!fp) {
 		logger(DEBUG_ALWAYS, LOG_ERR, "Error reading RSA public key file `%s': %s", fname, strerror(errno));

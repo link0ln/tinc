@@ -27,6 +27,12 @@
 
 typedef struct yamlconf yamlconf_t;
 
+/* YAML mode state, set by make_names() when -c points at a *.yaml file.
+   yamlconf_path is the file (NULL = classic confbase mode); yamlconf_global is
+   the parsed config. The current network is the global `netname` (names.h). */
+extern char *yamlconf_path;
+extern yamlconf_t *yamlconf_global;
+
 /* True if `path` looks like a YAML config file (ends in .yaml/.yml). */
 bool yamlconf_is_yaml_path(const char *path);
 

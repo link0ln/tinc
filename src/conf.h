@@ -54,6 +54,7 @@ extern bool get_config_string(const config_t *config, char **result);
 extern bool get_config_address(const config_t *config, struct addrinfo **result);
 
 extern config_t *parse_config_line(char *line, const char *fname, int lineno);
+extern FILE *config_fopen(const char *fname, const char *mode);
 extern bool read_config_file(splay_tree_t *config_tree, const char *filename, bool verbose);
 extern void read_config_options(splay_tree_t *config_tree, const char *prefix);
 extern bool read_server_config(splay_tree_t *config_tree);

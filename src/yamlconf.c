@@ -38,6 +38,10 @@ struct yamlconf {
 	yval_t *root;
 };
 
+/* YAML mode globals (see yamlconf.h). */
+char *yamlconf_path = NULL;
+yamlconf_t *yamlconf_global = NULL;
+
 static yval_t *yval_new(ytype_t t) {
 	yval_t *v = calloc(1, sizeof(*v));
 	v->type = t;

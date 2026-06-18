@@ -133,6 +133,7 @@ src_lib_common = [
   'utils.c',
   'version.c',
   'xoshiro.c',
+  'yamlconf.c',
 ]
 
 src_tinc = [
