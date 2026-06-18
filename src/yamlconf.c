@@ -162,6 +162,61 @@ static yval_t *parse_block_scalar(parser_t *p, int parent_indent) {
 
 static yval_t *parse_node(parser_t *p, int min_indent);
 
+/* Parse a double-quoted YAML scalar (single line), processing escapes.
+   PyYAML emits this form for strings whose block representation would be
+   ambiguous (e.g. lines with trailing spaces), encoding newlines as \n. */
+static char *parse_dq_scalar(const char *s) {
+	if(*s == '"') {
+		s++;
+	}
+
+	char *out = malloc(strlen(s) + 1);
+	size_t k = 0;
+
+	while(*s && *s != '"') {
+		if(*s == '\\' && s[1]) {
+			s++;
+
+			switch(*s) {
+			case 'n':
+				out[k++] = '\n';
+				break;
+
+			case 't':
+				out[k++] = '\t';
+				break;
+
+			case 'r':
+				out[k++] = '\r';
+				break;
+
+			case '"':
+				out[k++] = '"';
+				break;
+
+			case '\\':
+				out[k++] = '\\';
+				break;
+
+			case '0':
+				out[k++] = '\0';
+				break;
+
+			default:
+				out[k++] = *s;
+				break;
+			}
+
+			s++;
+		} else {
+			out[k++] = *s++;
+		}
+	}
+
+	out[k] = 0;
+	return out;
+}
+
 static yval_t *parse_map(parser_t *p, int indent) {
 	yval_t *map = yval_new(Y_MAP);
 	while(p->i < p->n) {
@@ -185,6 +240,9 @@ static yval_t *parse_map(parser_t *p, int indent) {
 			else { val = yval_new(Y_SCALAR); val->scalar = strdup(""); }
 		} else if(rest[0] == '|') {
 			val = parse_block_scalar(p, indent);
+		} else if(rest[0] == '"') {
+			val = yval_new(Y_SCALAR);
+			val->scalar = parse_dq_scalar(rest);
 		} else if(rest[0] == '[') {
 			val = parse_flow_seq(rest);
 		} else {
