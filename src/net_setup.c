@@ -46,6 +46,7 @@
 #include "xalloc.h"
 #include "keys.h"
 #include "sandbox.h"
+#include "yamlconf.h"
 
 #ifdef HAVE_MINIUPNPC
 #include "upnp.h"
@@ -158,7 +159,65 @@ void regenerate_key(void) {
 	}
 }
 
+static void load_one_node(const char *name) {
+	if(!check_id(name)) {
+		return;
+	}
+
+	node_t *n = lookup_node(name);
+
+	splay_tree_t config;
+	init_configuration(&config);
+	read_config_options(&config, name);
+	read_host_config(&config, name, true);
+
+	if(!n) {
+		n = new_node(name);
+		node_add(n);
+	}
+
+	if(strictsubnets) {
+		for(config_t *cfg = lookup_config(&config, "Subnet"); cfg; cfg = lookup_config_next(&config, cfg)) {
+			subnet_t *s, *s2;
+
+			if(!get_config_subnet(cfg, &s)) {
+				continue;
+			}
+
+			s2 = lookup_subnet(n, s);
+
+			if(s2) {
+				s2->expires = -1;
+				free(s);
+			} else {
+				subnet_add(n, s);
+			}
+		}
+	}
+
+	if(lookup_config(&config, "Address")) {
+		n->status.has_address = true;
+	}
+
+	splay_empty_tree(&config);
+}
+
 void load_all_nodes(void) {
+	// YAML mode: there is no hosts/ directory; enumerate nodes from the YAML.
+	if(yamlconf_global && netname) {
+		const char **names = yamlconf_host_names(yamlconf_global, netname);
+
+		if(names) {
+			for(size_t i = 0; names[i]; i++) {
+				load_one_node(names[i]);
+			}
+
+			free(names);
+		}
+
+		return;
+	}
+
 	DIR *dir;
 	struct dirent *ent;
 	char dname[PATH_MAX];
@@ -172,46 +231,7 @@ void load_all_nodes(void) {
 	}
 
 	while((ent = readdir(dir))) {
-		if(!check_id(ent->d_name)) {
-			continue;
-		}
-
-		node_t *n = lookup_node(ent->d_name);
-
-		splay_tree_t config;
-		init_configuration(&config);
-		read_config_options(&config, ent->d_name);
-		read_host_config(&config, ent->d_name, true);
-
-		if(!n) {
-			n = new_node(ent->d_name);
-			node_add(n);
-		}
-
-		if(strictsubnets) {
-			for(config_t *cfg = lookup_config(&config, "Subnet"); cfg; cfg = lookup_config_next(&config, cfg)) {
-				subnet_t *s, *s2;
-
-				if(!get_config_subnet(cfg, &s)) {
-					continue;
-				}
-
-				s2 = lookup_subnet(n, s);
-
-				if(s2) {
-					s2->expires = -1;
-					free(s);
-				} else {
-					subnet_add(n, s);
-				}
-			}
-		}
-
-		if(lookup_config(&config, "Address")) {
-			n->status.has_address = true;
-		}
-
-		splay_empty_tree(&config);
+		load_one_node(ent->d_name);
 	}
 
 	closedir(dir);
